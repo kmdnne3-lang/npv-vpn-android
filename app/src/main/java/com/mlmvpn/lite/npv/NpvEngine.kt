@@ -565,12 +565,21 @@ object NpvEngine {
         if (restored != null) _currentId.value = restored
     }
 
-    /** A tunnel of ours is up or coming up: the id we asked for is the one the tunnel holds. */
+    /**
+     * A tunnel of ours is up or coming up: either the tunnel holds an NPV profile (its id
+     * starts with [NODE_ID] — and reading the id off the service, not off [currentId], keeps
+     * the marking alive after a process death + START_STICKY restore), or we asked for one
+     * and the tunnel has not caught up yet.
+     */
     fun isOurs(): Boolean {
         if (LiteVpnService.phaseFlow.value == LiteVpnService.Phase.IDLE) return false
-        val want = _currentId.value ?: return false
         val active = LiteVpnService.activeProfileIdFlow.value
-        return active == null || active == want || active.startsWith(NODE_ID)
+        if (active != null && active.startsWith(NODE_ID)) {
+            if (_currentId.value != active) _currentId.value = active
+            return true
+        }
+        val want = _currentId.value ?: return false
+        return active == null || active == want
     }
 
     // ---------------------------------------------------------------- channels
