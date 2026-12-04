@@ -1,6 +1,6 @@
 # NPV VPN — بخش «NPV» پروژه mlmvpn، به‌صورت یک اپ مستقل
 
-این ریپو **بخش «NPV»** از [mlmvpn_android](https://github.com/kmdnne3-lang/mlmvpn_android) است که کامل استخراج شده و به‌همراه **موتور خودش** یک اپلیکیشن مستقل اندروید ساخته است — نمایشی نیست؛ همهٔ بخش‌ها واقعاً کار می‌کنند:
+این ریپو **بخش «NPV»** از [mmlmvpn_android](https://github.com/kmdnne3-lang/mlmvpn_android) است که کامل استخراج شده و به‌همراه **موتور خودش** یک اپلیکیشن مستقل اندروید ساخته است — نمایشی نیست؛ همهٔ بخش‌ها واقعاً کار می‌کنند:
 
 - **کتابخانهٔ کانفیگ‌ها** ([NpvLibrary](app/src/main/java/com/mlmvpn/lite/npv/NpvLibrary.kt)): وارد کردن لینک‌های vless / vmess / trojan / ss، فایل‌های `.npvt` و `.npvs` (نگه داشته می‌شوند و در خود NPV Tunnel باز می‌شوند؛ رمزگشایی نمی‌شوند)، دو قفسهٔ «صفحهٔ اصلی» و «انبار»، جابه‌جایی و حذف.
 - **موتور اتصال** ([XrayEngine](app/src/main/java/com/mlmvpn/lite/XrayEngine.kt) + [LiteVpnService](app/src/main/java/com/mlmvpn/lite/LiteVpnService.kt)): همان Xray core با `libv2ray.aar`، همان inbound تایپ `tun` روی فایل‌دیسکریپتور TUN، همان روتینگ ایران (geosite/geoip) و DNS — عین wiring پروژهٔ اصلی.
