@@ -1,0 +1,48 @@
+# NPV VPN — بخش «NPV» پروژه mlmvpn، به‌صورت یک اپ مستقل
+
+این ریپو **بخش «NPV»** از [mlmvpn_android](https://github.com/kmdnne3-lang/mlmvpn_android) است که کامل استخراج شده و به‌همراه **موتور خودش** یک اپلیکیشن مستقل اندروید ساخته است — نمایشی نیست؛ همهٔ بخش‌ها واقعاً کار می‌کنند:
+
+- **کتابخانهٔ کانفیگ‌ها** ([NpvLibrary](app/src/main/java/com/mlmvpn/lite/npv/NpvLibrary.kt)): وارد کردن لینک‌های vless / vmess / trojan / ss، فایل‌های `.npvt` و `.npvs` (نگه داشته می‌شوند و در خود NPV Tunnel باز می‌شوند؛ رمزگشایی نمی‌شوند)، دو قفسهٔ «صفحهٔ اصلی» و «انبار»، جابه‌جایی و حذف.
+- **موتور اتصال** ([XrayEngine](app/src/main/java/com/mlmvpn/lite/XrayEngine.kt) + [LiteVpnService](app/src/main/java/com/mlmvpn/lite/LiteVpnService.kt)): همان Xray core با `libv2ray.aar`، همان inbound تایپ `tun` روی فایل‌دیسکریپتور TUN، همان روتینگ ایران (geosite/geoip) و DNS — عین wiring پروژهٔ اصلی.
+- **سنجش واقعی** ([NpvEngine.measure](app/src/main/java/com/mlmvpn/lite/npv/NpvEngine.kt)): برای هر کانفیگ اول یک knock روی پورت، بعد یک درخواست واقعی از طریق خود core؛ نام سرورها با DoH resolve و روی IP پین می‌شود؛ نتیجه مرتب‌سازی «سریع‌ترین اول».
+- **بررسی کانفیگ‌های تازه**: خواندن کانال‌های تلگرام از `t.me/s/...` (۴ مرحلهٔ شماره‌دار با نمایش پیشرفت)، لینک‌های اشتراک داخل پست‌ها، و ۲۵+ فهرست عمومی گیت‌هابی؛ پرسش قبل از خاموش‌کردن تونل و قبل از آزمودن و حذف خراب‌ها.
+- **منابع پیش‌فرض**: `assets/npv/seed.txt` (کانفیگ‌های همراه برنامه) و `assets/npv/channels.txt` (۱۰۰ کانال پیش‌فرض).
+- **باز کردن با NPV** ([NpvImportActivity](app/src/main/java/com/mlmvpn/lite/ui/npv/NpvImportActivity.kt)): فایل `.npvt`/`.npvs` یا متن اشتراکی از تلگرام/فایل‌منیجر مستقیم به کتابخانه می‌آید.
+
+## صفحهٔ برنامه
+
+- کارت شیشه‌ای وضعیت با دکمهٔ اتصال (سریع‌ترین کانفیگ سالم)، تایمر، سرعت و کل ترافیک
+- «منبع کانفیگ‌ها»: کانال‌های خودتان + پیش‌فرض‌ها، دریافت تازه‌ها، و «انبار» با علامت‌زدن سالم‌ها و فرستادن به صفحهٔ اصلی
+- «سنجش» برای هر دو قفسه، حذف خراب‌ها، انتقال و حذف گروهی
+- UI با کامپوننت‌های iOS-Like (گروه‌های inset، اکشن‌شیت، IosScreen) و فارسی/انگلیسی بر اساس زبان گوشی
+
+## بیلد
+
+```bash
+bash scripts/prepare-libs.sh        # libv2ray.aar + geoip.dat/geosite.dat از منابع عمومی
+./gradlew :app:testReleaseUnitTest :app:assembleRelease
+```
+
+خروجی: `app/build/outputs/apk/release/app-release.apk` (در بیلد CI با `-PmlmTestSign` دیباگ‌ساین می‌شود).
+
+CI: [.github/workflows/android.yml](.github/workflows/android.yml) — روی هر push به `main`، APK را می‌سازد و به‌عنوان artifact آپلود می‌کند. فایل‌های موتور (libv2ray.aar و geo) در گیت نیستند و توسط `scripts/prepare-libs.sh` از منابع عمومی گرفته می‌شوند.
+
+## ساختار
+
+```
+app/src/main/java/com/mlmvpn/lite/
+  XrayEngine.kt / XrayConfig.kt / LiteVpnService.kt   ← موتور Xray + سرویس VPN
+  ConfigParser.kt / LinkUri.kt / ProfileStore.kt      ← پارس لینک‌ها و ذخیرهٔ پروفایل‌ها
+  MainActivity.kt                                     ← ریشهٔ برنامه: صفحهٔ NPV
+  npv/VpnConfig.kt / NpvLibrary.kt / NpvEngine.kt     ← کتابخانه، سنجش، منبع‌ها و refresh
+  ui/NpvUi.kt                                         ← کامپوننت‌های UI (شیشه، IosScreen و…)
+  ui/npv/NpvScreen.kt / NpvSourcesPage.kt / NpvImportActivity.kt
+app/src/test/java/com/mlmvpn/lite/                    ← ۱۳ تست JVM پارسر و کانفیگ
+```
+
+## نکته‌ها
+
+- پروندهٔ موتور `libv2ray.aar` از [2dust/AndroidLibXrayLite](https://github.com/2dust/AndroidLibXrayLite/releases) و فایل‌های geo از [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat/releases) و [v2fly/geoip](https://github.com/v2fly/geoip/releases) گرفته می‌شوند.
+- کانفیگ‌های رایگان (کانال‌ها و فهرست‌های عمومی) مال دیگران هستند؛ برای کارهای حساس فقط به کانفیگ خودتان یا HTTPS اعتماد کنید.
+- این برنامه وابستگی رسمی به NPV Tunnel ندارد؛ فایل‌های `.npvt`/`.npvs` فقط نگه داشته و در همان برنامه باز می‌شوند.
+- مجوز: GPLv3 (به ارث از پروژهٔ اصلی).

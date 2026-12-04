@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- «NPV»: a kept NPV Tunnel file, copied here and handed to NPV Tunnel; see
+         com.mlmvpn.lite.npv.NpvEngine.openNative -->
+    <cache-path name="npv" path="npv-open/" />
+</paths>

@@ -1,0 +1,13 @@
+# build outputs
+build/
+app/build/
+.gradle/
+local.properties
+# engine pieces are fetched by scripts/prepare-libs.sh (CI or locally)
+app/libs/
+app/src/main/assets/geoip.dat
+app/src/main/assets/geosite.dat
+*.keystore
+!debug.keystore
+.idea/
+*.iml

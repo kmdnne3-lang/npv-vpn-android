@@ -1,0 +1,110 @@
+plugins {
+    id 'com.android.application'
+    id 'kotlin-android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'com.mlmvpn.lite'
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        applicationId "com.npv.vpn"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += ['META-INF/*.kotlin_module']
+        }
+    }
+
+    signingConfigs {
+        releaseSigning {
+            def ksPath = System.getenv('MRVPN_KEYSTORE_FILE')
+            if (ksPath != null && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv('MRVPN_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MRVPN_KEY_ALIAS')
+                keyPassword System.getenv('MRVPN_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (project.hasProperty('mlmTestSign')) {
+                signingConfig signingConfigs.debug
+            } else {
+                def ksPath = System.getenv('MRVPN_KEYSTORE_FILE')
+                if (ksPath != null && file(ksPath).exists()) {
+                    signingConfig signingConfigs.releaseSigning
+                }
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+        // libv2ray.aar bundles okhttp built with newer Kotlin metadata than our compiler.
+        freeCompilerArgs += ["-Xskip-metadata-version-check", "-Xbackend-threads=2", "-Xno-call-assertions", "-Xno-param-assertions", "-Xno-receiver-assertions"]
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    // lintVital would analyze the entire 60MB gomobile aar classpath and OOM the daemon
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    // One APK, both phone ABIs, engine included: nothing to fetch at build time on CI.
+    splits {
+        abi {
+            enable false
+        }
+    }
+}
+
+dependencies {
+    implementation files("libs/libv2ray.aar")
+
+    // «NPV» refreshes and its DoH resolver speak plain HTTP(S) over OkHttp, exactly as the
+    // upstream project does.
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.7.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.7.0'
+    implementation 'androidx.activity:activity-compose:1.8.2'
+
+    def compose_bom = platform('androidx.compose:compose-bom:2023.10.01')
+    implementation compose_bom
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

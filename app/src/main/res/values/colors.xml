@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mlm_bg">#0A0F1C</color>
+    <color name="mlm_accent">#38A0FF</color>
+    <color name="mlm_launcher_bg">#0A1220</color>
+</resources>
