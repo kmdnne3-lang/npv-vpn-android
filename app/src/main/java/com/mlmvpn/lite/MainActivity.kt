@@ -32,6 +32,7 @@ import com.mlmvpn.lite.ui.LocalContentTopInset
 import com.mlmvpn.lite.ui.LocalSystemBottomPadding
 import com.mlmvpn.lite.ui.LocalSystemTopPadding
 import com.mlmvpn.lite.ui.LocalWindowSizePx
+import com.mlmvpn.lite.npv.NpvEngine
 import com.mlmvpn.lite.ui.npv.NpvScreen
 
 // ---- brand palette (v2: deep violet midnight + aurora, electric violet accent) ----
@@ -47,6 +48,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The tunnel can outlive the process: bring the "which config is selected" state back,
+        // so the main page marks it again after a restart.
+        NpvEngine.restoreCurrentId(this)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MlmTheme { NpvRoot() }

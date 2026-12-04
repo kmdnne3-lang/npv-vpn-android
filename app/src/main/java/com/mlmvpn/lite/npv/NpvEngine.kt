@@ -552,6 +552,19 @@ object NpvEngine {
         }
     }
 
+    /**
+     * After the process dies while the tunnel stays up (or the service restarts the tunnel on
+     * its own), the in-memory "asked for" id is gone and the selected config would lose its
+     * mark. Bring it back from the service or the persisted last-used id.
+     */
+    fun restoreCurrentId(context: Context) {
+        if (_currentId.value != null) return
+        val active = LiteVpnService.activeProfileIdFlow.value
+        val restored = active?.takeIf { it.startsWith(NODE_ID) }
+            ?: ProfileStore.lastUsedId(context.applicationContext)?.takeIf { it.startsWith(NODE_ID) }
+        if (restored != null) _currentId.value = restored
+    }
+
     /** A tunnel of ours is up or coming up: the id we asked for is the one the tunnel holds. */
     fun isOurs(): Boolean {
         if (LiteVpnService.phaseFlow.value == LiteVpnService.Phase.IDLE) return false

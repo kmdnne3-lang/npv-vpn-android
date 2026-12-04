@@ -48,6 +48,11 @@ class LiteVpnService : VpnService() {
         val connectedSinceFlow = MutableStateFlow<Long?>(null)
         val speedBytesPerSec = MutableStateFlow(0L)
         val totalBytes = MutableStateFlow(0L)
+        // Separate upload/download, what the main page's tiles read.
+        val upSpeedFlow = MutableStateFlow(0L)
+        val downSpeedFlow = MutableStateFlow(0L)
+        val upTotalFlow = MutableStateFlow(0L)
+        val downTotalFlow = MutableStateFlow(0L)
         val failReasonFlow = MutableStateFlow<String?>(null)
 
         @Volatile
@@ -172,6 +177,10 @@ class LiteVpnService : VpnService() {
         connectedSinceFlow.value = System.currentTimeMillis()
         totalBytes.value = 0L
         speedBytesPerSec.value = 0L
+        upSpeedFlow.value = 0L
+        downSpeedFlow.value = 0L
+        upTotalFlow.value = 0L
+        downTotalFlow.value = 0L
         activeProfileNameFlow.value = profile.name
         activeProfileIdFlow.value = profile.id
         ProfileStore.setLastUsed(this, profile.id)
@@ -211,15 +220,23 @@ class LiteVpnService : VpnService() {
             activeProfileIdFlow.value = null
             connectedSinceFlow.value = null
             speedBytesPerSec.value = 0L
+            upSpeedFlow.value = 0L
+            downSpeedFlow.value = 0L
+            upTotalFlow.value = 0L
+            downTotalFlow.value = 0L
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     private fun statsLoop() {
         while (phaseFlow.value == Phase.CONNECTED) {
-            val delta = XrayEngine.pullTrafficDelta()
-            speedBytesPerSec.value = delta
-            if (delta > 0) totalBytes.value = totalBytes.value + delta
+            val d = XrayEngine.pullTrafficStats()
+            speedBytesPerSec.value = d.total
+            upSpeedFlow.value = d.up
+            downSpeedFlow.value = d.down
+            if (d.up > 0) upTotalFlow.value = upTotalFlow.value + d.up
+            if (d.down > 0) downTotalFlow.value = downTotalFlow.value + d.down
+            if (d.total > 0) totalBytes.value = totalBytes.value + d.total
             try { Thread.sleep(1000) } catch (_: InterruptedException) { return }
         }
     }

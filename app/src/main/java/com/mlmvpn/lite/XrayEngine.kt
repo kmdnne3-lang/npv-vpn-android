@@ -97,26 +97,47 @@ object XrayEngine {
 
     fun isRunning(): Boolean = try { controller?.isRunning ?: false } catch (_: Throwable) { false }
 
+    /** Bytes the tunnel moved since the last call, split by direction. */
+    data class TrafficDelta(val up: Long, val down: Long) {
+        val total: Long get() = up + down
+        companion object { val ZERO = TrafficDelta(0L, 0L) }
+    }
+
+    /** org.json parses numbers as Int/Long/Double; count every shape the core may emit. */
+    private fun jsonNum(v: Any?): Long = when (v) {
+        is Long -> v
+        is Int -> v.toLong()
+        is Double -> v.toLong()
+        is Number -> v.toLong()
+        else -> 0L
+    }
+
     /**
-     * Bytes moved since the last call, summed over every outbound (the core resets
-     * counters on read, exactly like mlmvpn's tunnelStats does).
+     * Bytes moved since the last call, split into uplink and downlink over every outbound
+     * (the core resets its counters on read, exactly like mlmvpn's tunnelStats does).
      */
-    fun pullTrafficDelta(): Long {
-        val c = controller ?: return 0L
+    fun pullTrafficStats(): TrafficDelta {
+        val c = controller ?: return TrafficDelta.ZERO
         return try {
             val root = JSONObject(c.queryAllOutboundTrafficStats())
-            var sum = 0L
+            var up = 0L
+            var down = 0L
             val keys = root.keys()
             while (keys.hasNext()) {
-                when (val v = root.opt(keys.next())) {
-                    is Long -> sum += v
-                    is Int -> sum += v
-                    is JSONObject -> sum += v.optLong("downlink") + v.optLong("uplink")
+                val key = keys.next()
+                when (val v = root.opt(key)) {
+                    // {"tag": {"uplink": n, "downlink": n}} — the core's real shape
+                    is JSONObject -> { up += jsonNum(v.opt("uplink")); down += jsonNum(v.opt("downlink")) }
+                    // a flat number under a direction key ("up:tag"/"down:tag") or a total
+                    else -> if (key.startsWith("up") || key.startsWith("u:")) up += jsonNum(v) else down += jsonNum(v)
                 }
             }
-            sum
-        } catch (_: Throwable) { 0L }
+            TrafficDelta(up, down)
+        } catch (_: Throwable) { TrafficDelta.ZERO }
     }
+
+    /** Legacy single-number view for callers that only want the total. */
+    fun pullTrafficDelta(): Long = pullTrafficStats().total
 
     /** Real connection test of a config without a VPN: measureOutboundDelay runs a throwaway core internally. */
     fun measureDelay(context: Context, configJson: String, testUrl: String): Long? {

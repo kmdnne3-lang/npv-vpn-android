@@ -9,6 +9,13 @@
 - **منابع پیش‌فرض**: `assets/npv/seed.txt` (کانفیگ‌های همراه برنامه) و `assets/npv/channels.txt` (۱۰۰ کانال پیش‌فرض).
 - **باز کردن با NPV** ([NpvImportActivity](app/src/main/java/com/mlmvpn/lite/ui/npv/NpvImportActivity.kt)): فایل `.npvt`/`.npvs` یا متن اشتراکی از تلگرام/فایل‌منیجر مستقیم به کتابخانه می‌آید.
 
+## تغییرات نسخهٔ 1.2.0
+
+- **آماری جدا برای آپلود و دانلود**: ترافیک از شمارنده‌های خود هستهٔ Xray به‌صورت `uplink`/`downlink` خوانده می‌شود و صفحهٔ اصلی چهار کاشی دارد: «آپلود»، «دانلود»، «مجموع آپلود»، «مجموع دانلود» — بخش آپلود/دانلود دیگر خالی نمی‌ماند.
+- **علامت کانفیگ انتخاب‌شده درست شد**: کانفیگی که وصل است همیشه علامت می‌خورد، حتی بعد از ری‌استارت برنامه یا وقتی سرویس خودش تونل را برپا کرده (نگاشت `npv:<hash>` به ردیف کتابخانه با رشتهٔ هش).
+- **«درباره»**: لینک پروژه در گیت‌هاب و لینک حمایت مالی (https://donito.me/Amibipoor) داخل خود برنامه.
+- APK به‌روز: `apk/NPV-VPN-1.2.0-universal.apk`
+
 ## تغییرات نسخهٔ 1.1.0
 
 - **رفع مشکل اتصال داخلی**: کانفیگ inbound `tun` حالا دقیقاً مطابق اسکیمای رسمی Xray-core (پروژهٔ `proxy/tun/README.md`) ساخته می‌شود — فیلد `port: 0` اضافه شد و فیلدهای ناشناختهٔ سبک sing-box (`autoRoute`، `strictRoute`، `endpoint`، `stack`) که هستهٔ Xray آن‌ها را نمی‌شناسد حذف شدند. هسته روی اندروید fd تونل را از متغیر محیطی `xray.tun.fd` می‌خواند که `startLoop` ست می‌کند.
@@ -32,7 +39,7 @@ bash scripts/prepare-libs.sh        # libv2ray.aar + geoip.dat/geosite.dat از 
 ./gradlew :app:testReleaseUnitTest :app:assembleRelease
 ```
 
-خروجی: `app/build/outputs/apk/release/app-release.apk` (در بیلد CI با `-PmlmTestSign` دیباگ‌ساین می‌شود). یک APK آمادهٔ نصب با هر ۴ معماری در [apk/NPV-VPN-1.1.0-universal.apk](apk/NPV-VPN-1.1.0-universal.apk) نگه داشته می‌شود.
+خروجی: `app/build/outputs/apk/release/app-release.apk` (در بیلد CI با `-PmlmTestSign` دیباگ‌ساین می‌شود). یک APK آمادهٔ نصب با هر ۴ معماری در [apk/NPV-VPN-1.2.0-universal.apk](apk/NPV-VPN-1.2.0-universal.apk) نگه داشته می‌شود.
 
 CI: [.github/workflows/android.yml](.github/workflows/android.yml) — روی هر push به `main`، APK را می‌سازد و به‌عنوان artifact آپلود می‌کند. فایل‌های موتور (libv2ray.aar و geo) در گیت نیستند و توسط `scripts/prepare-libs.sh` از منابع عمومی گرفته می‌شوند.
 

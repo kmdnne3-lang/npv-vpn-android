@@ -41,11 +41,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PowerSettingsNew
@@ -77,6 +79,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -119,6 +122,11 @@ internal val NPV_INDIGO = Color(0xFF4F46E5)
 
 private enum class Page { MAIN, SOURCES }
 
+/** The project's own GitHub repo, shown inside the app. */
+internal const val GITHUB_URL = "https://github.com/kmdnne3-lang/npv-vpn-android"
+/** Where the project accepts support. */
+internal const val DONATE_URL = "https://donito.me/Amibipoor"
+
 /** Library writes go off the main thread: the file can hold thousands of configs. */
 internal fun CoroutineScope.io(block: () -> Unit) { launch(Dispatchers.IO) { block() } }
 
@@ -147,6 +155,17 @@ fun NpvScreen() {
         (activeProfileId == null || activeProfileId == wantedId || activeProfileId?.startsWith(NpvEngine.NODE_ID) == true)
     var activeId by rememberSaveable { mutableStateOf<String?>(null) }
     var failedId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The mark follows the tunnel, not the memory: if the tunnel came up while this screen was
+    // away (service restart, process death, a tap from another page), the row under it is
+    // marked again. The service holds a profile id ("npv:<hash>"); the rows are library entries
+    // ("l<hash>" / "f<hash>" of the same link), so the hash suffix is what matches them up.
+    LaunchedEffect(activeProfileId, entries) {
+        val id = activeProfileId
+        if (id != null && id.startsWith(NpvEngine.NODE_ID) && entries.isNotEmpty()) {
+            val h = id.removePrefix(NpvEngine.NODE_ID)
+            entries.firstOrNull { it.kind == Kind.LINK && it.id.drop(1) == h }?.let { activeId = it.id }
+        }
+    }
 
     var pendingUri by remember { mutableStateOf<String?>(null) }
     val vpnPrepare = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -373,6 +392,27 @@ private fun MainPage(
             "لینک‌های استاندارد با موتور Xray همین برنامه وصل می‌شوند. فایل‌های npvt و npvs با کلید برنامهٔ NPV Tunnel رمز شده‌اند و آن کلید منتشر نشده؛ این فایل‌ها نگه داشته و با یک لمس در NPV Tunnel باز می‌شوند. فایل را از تلگرام با «باز کردن با NPV» هم می‌شود فرستاد. این برنامه وابستگی رسمی به NPV Tunnel ندارد.",
             "Standard links connect on this app's Xray engine. npvt and npvs files are encrypted with NPV Tunnel's key, which is not published; they are kept and open in NPV Tunnel with one tap. Files can also come from Telegram with «Open with NPV». This app is not affiliated with NPV Tunnel.",
         ))
+        SettingsSectionHeader(tr("درباره", "About"))
+        SettingsGroup {
+            val uriHandler = LocalUriHandler.current
+            SettingsRow(
+                title = tr("پروژه در گیت‌هاب", "Project on GitHub"),
+                subtitle = tr("کد سورس و گزارش خطا", "Source code and issue reporting"),
+                icon = Icons.Default.Code, tint = Ios.Blue,
+                onClick = { runCatching { uriHandler.openUri(GITHUB_URL) } },
+            )
+            Separator()
+            SettingsRow(
+                title = tr("حمایت مالی", "Support the project"),
+                subtitle = "donito.me/Amibipoor",
+                icon = Icons.Default.Favorite, tint = Ios.Pink,
+                onClick = { runCatching { uriHandler.openUri(DONATE_URL) } },
+            )
+        }
+        SettingsFooter(tr(
+            "اگر این برنامه به کارتان آمد، با لینک حمایت مالی می‌توانید از سازندهٔ آن حمایت کنید.",
+            "If this app helps you, you can support its maker through the donate link.",
+        ))
         Spacer(Modifier.height(36.dp))
     }
 
@@ -486,12 +526,18 @@ private fun HeroCard(
                     Stat(tr("پینگ", "Delay"), current?.let { live[it.id] ?: it.ping }?.takeIf { it > 0 }?.let { fa("$it") + " ms" } ?: "—", Modifier.weight(1f))
                     Stat(tr("زمان", "Time"), fa(clock), Modifier.weight(1f))
                 }
-                // Live speed, the way NPV Tunnel shows it: per second, from the tunnel's own counters.
-                val speed by LiteVpnService.speedBytesPerSec.collectAsState()
-                val total by LiteVpnService.totalBytes.collectAsState()
+                // Live upload/download, split by direction from the tunnel's own counters.
+                val upSpeed by LiteVpnService.upSpeedFlow.collectAsState()
+                val downSpeed by LiteVpnService.downSpeedFlow.collectAsState()
+                val upTotal by LiteVpnService.upTotalFlow.collectAsState()
+                val downTotal by LiteVpnService.downTotalFlow.collectAsState()
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat(tr("سرعت", "Speed"), rate(speed), Modifier.weight(1f))
-                    Stat(tr("کل", "Total"), size(total), Modifier.weight(1f))
+                    Stat(tr("آپلود", "Upload"), rate(upSpeed), Modifier.weight(1f))
+                    Stat(tr("دانلود", "Download"), rate(downSpeed), Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Stat(tr("مجموع آپلود", "Upload total"), size(upTotal), Modifier.weight(1f))
+                    Stat(tr("مجموع دانلود", "Download total"), size(downTotal), Modifier.weight(1f))
                 }
             }
         }
