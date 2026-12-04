@@ -35,9 +35,12 @@ class ParserAndConfigTest {
         assertEquals("tun2socks", tun.getString("tag"))
         val tunSettings = tun.getJSONObject("settings")
         assertEquals(XrayConfig.MTU, tunSettings.getInt("mtu"))
-        assertEquals(false, tunSettings.getBoolean("autoRoute"))
-        assertEquals("system", tunSettings.getString("stack"))
-        assertEquals("10.0.0.2", tunSettings.getString("endpoint"))
+        // Official Xray tun schema: only mtu/name live in settings, and "port": 0 exists.
+        assertEquals("npv0", tunSettings.getString("name"))
+        assertEquals(0, tun.getInt("port"))
+        assertTrue(!tunSettings.has("autoRoute"))
+        assertTrue(!tunSettings.has("stack"))
+        assertTrue(!tunSettings.has("endpoint"))
 
         val socks = inbounds.getJSONObject(1)
         assertEquals("mixed", socks.getString("protocol"))
@@ -135,9 +138,12 @@ class ParserAndConfigTest {
     }
 
     @Test
-    fun `proxy-only test config has no tun inbound`() {
+    fun `proxy-only test config has no tun inbound and uses test ports`() {
         val p = ConfigParser.parse("vless://id@h:1?type=tcp#x")!!
         val json = JSONObject(XrayConfig.build(p, includeTun = false))
         assertEquals(2, json.getJSONArray("inbounds").length())
+        // The measurement core must never collide with the tunnel's ports while connected.
+        assertEquals(XrayConfig.TEST_SOCKS_PORT, json.getJSONArray("inbounds").getJSONObject(0).getInt("port"))
+        assertEquals(XrayConfig.TEST_HTTP_PORT, json.getJSONArray("inbounds").getJSONObject(1).getInt("port"))
     }
 }

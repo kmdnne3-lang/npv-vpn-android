@@ -113,6 +113,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val NPV_GREEN = Color(0xFF54E08C)
+/** The v2 brand accent the whole interface leans on: electric violet. */
+internal val NPV_VIOLET = Color(0xFF8B5CF6)
+internal val NPV_INDIGO = Color(0xFF4F46E5)
 
 private enum class Page { MAIN, SOURCES }
 
@@ -411,9 +414,9 @@ private fun HeroCard(
 ) {
     val connected = ours && phase == LiteVpnService.Phase.CONNECTED
     val connecting = ours && !connected
-    // Green means connected and nothing else: off is grey, so a glance never reads it as on.
+    // Green means connected and nothing else: off is violet, so a glance never reads it as on.
     val tone by animateColorAsState(
-        when { connected -> Ios.Green; connecting -> Ios.Orange; failed -> Ios.Red; else -> Ios.Gray },
+        when { connected -> Ios.Green; connecting -> Ios.Orange; failed -> Ios.Red; else -> NPV_VIOLET },
         animationSpec = tween(450), label = "tone",
     )
     var since by remember { mutableLongStateOf(0L) }
@@ -455,14 +458,22 @@ private fun HeroCard(
             color = if (failed) Ios.Orange else Ios.SecondaryLabel, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
+        // The CTA: a gradient slab, its colours carried by the state (violet idle, amber
+        // cancelling, red dropping) instead of a flat white wash.
+        val cta by animateColorAsState(
+            when { connecting -> Color(0xFFFF9F0A); connected -> Color(0xFFFF453A); else -> NPV_VIOLET },
+            animationSpec = tween(450), label = "cta",
+        )
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f))
+            Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.horizontalGradient(listOf(cta, lerp(cta, NPV_INDIGO, 0.45f))))
+                .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
                 .clickable(role = Role.Button, onClick = onButton),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 when { connecting -> tr("لغو", "Cancel"); connected -> tr("قطع اتصال", "Disconnect"); else -> tr("اتصال به سریع‌ترین", "Connect to the fastest") },
-                color = when { connecting -> Ios.Orange; connected -> Ios.Red; else -> Ios.Label }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             )
         }
         AnimatedVisibility(connected, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -516,7 +527,9 @@ private fun Orb(tone: Color, connecting: Boolean, connected: Boolean, onClick: (
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.08f)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(NPV_VIOLET.copy(alpha = 0.14f))
+        .border(0.7.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp)).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = Ios.SecondaryLabel, fontSize = 11.sp)
         Text(value, color = Ios.Label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }

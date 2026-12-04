@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
@@ -33,13 +34,14 @@ import com.mlmvpn.lite.ui.LocalSystemTopPadding
 import com.mlmvpn.lite.ui.LocalWindowSizePx
 import com.mlmvpn.lite.ui.npv.NpvScreen
 
-// ---- brand palette (the dark navy + electric blue the logo sits on) ----
-val Bg = Color(0xFF0A0F1C)
-val Surface2 = Color(0xFF101A2E)
-val Surface3 = Color(0xFF16233B)
-val Accent = Color(0xFF38A0FF)
-val TextMain = Color(0xFFEDF3FF)
-val TextSub = Color(0xFF8FA3C4)
+// ---- brand palette (v2: deep violet midnight + aurora, electric violet accent) ----
+val Bg = Color(0xFF0C0A17)
+val Surface2 = Color(0xFF161327)
+val Surface3 = Color(0xFF1E1A33)
+val Accent = Color(0xFF8B5CF6)
+val Accent2 = Color(0xFF67E8F9)
+val TextMain = Color(0xFFF1EEFF)
+val TextSub = Color(0xFF9C93C4)
 
 class MainActivity : ComponentActivity() {
 
@@ -69,7 +71,7 @@ fun MlmTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * The whole app is the «NPV» section: the screen runs edge to edge on the dark gradient, and the
+ * The whole app is the «NPV» section: the screen runs edge to edge on the violet aurora, and the
  * insets + measured window size it publishes here are what the glass and the floating bars use.
  */
 @Composable
@@ -91,8 +93,30 @@ private fun NpvRoot() {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF0A1220), Bg, Color(0xFF060A12))))
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFF131028), Bg, Color(0xFF080610)))
+                )
         ) {
+            // The aurora: two soft light pools, violet up top and cyan low, that give the
+            // glass something to catch instead of floating on flat black.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.radialGradient(
+                        colors = listOf(Color(0xFF7C3AED).copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(sizePx.width * 0.85f, sizePx.height * 0.08f),
+                        radius = if (sizePx.width > 0) sizePx.width * 1.1f else 1400f,
+                    )
+                )
+            )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.radialGradient(
+                        colors = listOf(Color(0xFF22D3EE).copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset(sizePx.width * 0.1f, sizePx.height * 0.95f),
+                        radius = if (sizePx.width > 0) sizePx.width * 1.2f else 1600f,
+                    )
+                )
+            )
             // No top padding here: IosScreen clears the status bar itself, so the glass runs
             // under it and the content fades out on its way up.
             NpvScreen()

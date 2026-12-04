@@ -163,7 +163,8 @@ private val liteRendering: Boolean by lazy {
 fun Modifier.frostedGlass(shape: Shape): Modifier {
     val tint = Color.Black.copy(alpha = 0.34f)
     val wash = Color.White.copy(alpha = 0.08f)
-    val rim = Color.White.copy(alpha = 0.15f)
+    // v2: the rim catches the violet aurora instead of plain white.
+    val rim = Color(0xFFB7A6FF).copy(alpha = 0.18f)
     return this
         .clip(shape)
         .drawBehind { drawRect(tint); drawRect(wash) }

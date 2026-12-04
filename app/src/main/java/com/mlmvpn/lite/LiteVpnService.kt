@@ -77,6 +77,17 @@ class LiteVpnService : VpnService() {
         super.onDestroy()
     }
 
+    /**
+     * The system takes the tunnel away (another VPN app connected, or the user revoked
+     * consent). Shut the core and the TUN down cleanly instead of leaving them running.
+     */
+    override fun onRevoke() {
+        scope.launch {
+            teardown()
+            stopSelf()
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISCONNECT -> scope.launch { teardown(); stopSelf() }
@@ -179,6 +190,8 @@ class LiteVpnService : VpnService() {
         scope.launch {
             delay(1500)
             if (phaseFlow.value == Phase.FAILED) {
+                // Full teardown: the core and the TUN fd must not survive a failed connect.
+                teardown()
                 phaseFlow.value = Phase.IDLE
                 stopSelf()
             }

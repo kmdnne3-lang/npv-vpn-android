@@ -18,10 +18,15 @@ import org.json.JSONObject
 object XrayConfig {
 
     const val MTU = 1420
+    /** The tunnel's own local ports (the tunnel and in-app browsing through it). */
     const val SOCKS_PORT = 10808
     const val HTTP_PORT = 20808
+    /** Ports for throwaway measurement cores: MUST differ from the tunnel's, so a test
+     *  never collides with the tunnel's core that holds 10808/20808 while it is connected. */
+    const val TEST_SOCKS_PORT = 10818
+    const val TEST_HTTP_PORT = 20818
 
-    /** Build the full config. [includeTun] false -> proxy-only core (latency tests). */
+    /** Build the full config. [includeTun] false -> proxy-only core (latency tests, unique ports). */
     fun build(profile: Profile, includeTun: Boolean): String {
         val json = JSONObject()
 
@@ -44,26 +49,31 @@ object XrayConfig {
         json.put("dns", dns)
 
         // ---- inbounds ---------------------------------------------------------
+        // The tun inbound follows the official Xray-core schema (proxy/tun/README.md):
+        //   port 0  — the tun inbound never listens, but the field must exist;
+        //   settings only carries what Xray knows (mtu, name). sing-box fields like
+        //   autoRoute / strictRoute / endpoint / stack DO NOT exist in Xray and are
+        //   dropped here. On Android the core picks the VpnService fd up from the
+        //   "xray.tun.fd" env var, which startLoop sets for us.
         val inbounds = JSONArray()
         if (includeTun) {
             val tun = JSONObject()
             tun.put("protocol", "tun")
             tun.put("tag", "tun2socks")
+            tun.put("port", 0)
             tun.put("settings", JSONObject().apply {
+                put("name", "npv0")
                 put("mtu", MTU)
-                put("autoRoute", false)
-                put("strictRoute", false)
-                put("endpoint", "10.0.0.2")
-                put("stack", "system")
             })
             tun.put("sniffing", JSONObject().apply {
                 put("enabled", true)
-                put("destOverride", JSONArray().put("http").put("tls"))
+                put("destOverride", JSONArray().put("http").put("tls").put("quic"))
+                put("routeOnly", false)
             })
             inbounds.put(tun)
         }
         val socks = JSONObject()
-        socks.put("port", SOCKS_PORT)
+        socks.put("port", if (includeTun) SOCKS_PORT else TEST_SOCKS_PORT)
         socks.put("listen", "127.0.0.1")
         socks.put("protocol", "mixed")
         socks.put("tag", "socks")
@@ -73,11 +83,11 @@ object XrayConfig {
         })
         socks.put("sniffing", JSONObject().apply {
             put("enabled", true)
-            put("destOverride", JSONArray().put("http").put("tls"))
+            put("destOverride", JSONArray().put("http").put("tls").put("quic"))
         })
         inbounds.put(socks)
         val http = JSONObject()
-        http.put("port", HTTP_PORT)
+        http.put("port", if (includeTun) HTTP_PORT else TEST_HTTP_PORT)
         http.put("listen", "127.0.0.1")
         http.put("protocol", "http")
         http.put("tag", "http")
