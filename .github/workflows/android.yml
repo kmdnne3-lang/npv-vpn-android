@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,7 +32,35 @@ jobs:
       - name: Build release APK (debug-signed; unit tests included)
         run: gradle :app:testReleaseUnitTest :app:assembleRelease -PmlmTestSign --no-daemon
 
-      - name: Upload APK
+      - name: Copy APK into the repo's apk/ folder
+        run: |
+          mkdir -p apk
+          VER=$(grep -oP 'versionName "\K[^"]+' app/build.gradle)
+          cp app/build/outputs/apk/release/app-release.apk "apk/NPV-VPN-${VER}-universal.apk"
+          ls -la apk/
+
+      - name: Commit the APK back into the repo
+        run: |
+          git config user.name "npv-ci"
+          git config user.email "npv-ci@users.noreply.github.com"
+          git add apk/
+          git diff --cached --quiet && echo "APK unchanged" && exit 0
+          git commit -m "ci: universal APK ($(grep -oP 'versionName "\K[^"]+' app/build.gradle))"
+          git push
+
+      - name: Publish GitHub Release (create or update)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -oP 'versionName "\K[^"]+' app/build.gradle)
+          TAG="v${VER}"
+          APK="apk/NPV-VPN-${VER}-universal.apk"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "NPV VPN ${VER} — Universal (همهٔ پردازنده‌ها)" \
+              --notes "دانلود: فایل APK زیر را نصب کنید. همهٔ پردازنده‌ها: arm64-v8a، armeabi-v7a، x86، x86_64."
+          gh release upload "$TAG" "$APK" --clobber
+
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: npv-vpn-apk

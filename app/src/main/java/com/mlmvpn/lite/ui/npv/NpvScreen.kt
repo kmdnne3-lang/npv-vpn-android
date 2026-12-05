@@ -153,18 +153,16 @@ fun NpvScreen() {
     // Ours = a tunnel is up or coming up, and the id this page asked for is the one it holds.
     val ours = phase != LiteVpnService.Phase.IDLE && wantedId != null &&
         (activeProfileId == null || activeProfileId == wantedId || activeProfileId?.startsWith(NpvEngine.NODE_ID) == true)
-    var activeId by rememberSaveable { mutableStateOf<String?>(null) }
-    var failedId by rememberSaveable { mutableStateOf<String?>(null) }
-    // The mark follows the tunnel, not the memory: if the tunnel came up while this screen was
-    // away (service restart, process death, a tap from another page), the row under it is
-    // marked again. The service holds a profile id ("npv:<hash>"); the rows are library entries
-    // ("l<hash>" / "f<hash>" of the same link), so the hash suffix is what matches them up.
-    LaunchedEffect(activeProfileId, entries) {
-        val id = activeProfileId
-        if (id != null && id.startsWith(NpvEngine.NODE_ID) && entries.isNotEmpty()) {
-            val h = id.removePrefix(NpvEngine.NODE_ID)
-            entries.firstOrNull { it.kind == Kind.LINK && it.id.drop(1) == h }?.let { activeId = it.id }
-        }
+    var failedId by remember { mutableStateOf<String?>(null) }
+    //
+    // THE MARK, derived -- not remembered. The marked row is always the one the tunnel itself
+    // holds (the service's profile id, "npv:<hash>"), matched to the library entry by the hash
+    // suffix. No separate state to set, restore or lose: it follows the tunnel through process
+    // death, a START_STICKY restore, a connect from the sources page, and a screen left open
+    // while the service came up on its own.
+    val tunnelNpvId = if (ours) (activeProfileId?.takeIf { it.startsWith(NpvEngine.NODE_ID) } ?: wantedId) else null
+    val markedId = tunnelNpvId?.removePrefix(NpvEngine.NODE_ID)?.takeIf { it.isNotBlank() }?.let { h ->
+        entries.firstOrNull { it.kind == Kind.LINK && it.id.drop(1) == h }?.id
     }
 
     var pendingUri by remember { mutableStateOf<String?>(null) }
@@ -176,29 +174,30 @@ fun NpvScreen() {
     val connect: (NpvLibrary.Entry) -> Unit = { e ->
         val uri = e.uri
         if (uri != null) {
-            activeId = e.id
             failedId = null
+            // The mark appears the moment NpvEngine.connect records the wanted id -- derived,
+            // so nothing else to do here.
             val consent = runCatching { VpnService.prepare(ctx) }.getOrNull()
             if (consent != null) { pendingUri = uri; vpnPrepare.launch(consent) } else NpvEngine.connect(ctx, uri)
         }
     }
     // A connect of ours that ended without data marks that config, so the next tap tries another.
     var tracking by remember { mutableStateOf(false) }
-    LaunchedEffect(phase, activeProfileId) {
+    LaunchedEffect(phase, markedId) {
         if (ours) tracking = true
         if (phase == LiteVpnService.Phase.FAILED && tracking) {
             tracking = false
-            activeId?.let { id -> failedId = id; withContext(Dispatchers.IO) { NpvEngine.markFailed(ctx, id) } }
+            markedId?.let { id -> failedId = id; withContext(Dispatchers.IO) { NpvEngine.markFailed(ctx, id) } }
         }
         if (phase == LiteVpnService.Phase.IDLE) tracking = false
     }
 
     when (page) {
         Page.SOURCES -> NpvSourcesPage(
-            entries = entries, live = live, activeId = activeId.takeIf { ours }, onBack = { page = Page.MAIN }, onConnect = connect,
+            entries = entries, live = live, activeId = markedId, onBack = { page = Page.MAIN }, onConnect = connect,
         )
         Page.MAIN -> MainPage(
-            entries = entries, live = live, phase = phase, ours = ours, activeId = activeId,
+            entries = entries, live = live, phase = phase, ours = ours, activeId = markedId,
             failed = phase == LiteVpnService.Phase.FAILED && failedId != null, onConnect = connect, onSources = { page = Page.SOURCES },
         )
     }
@@ -265,9 +264,12 @@ private fun MainPage(
     val myFiles = remember(entries) { entries.filter { it.kind == Kind.NATIVE } }
     val stored = remember(entries) { entries.count { it.shelf == Shelf.STORE && it.kind == Kind.LINK } }
     val measure by NpvEngine.measuring.collectAsState()
-    // Off the main thread: picking the best reads every config's link (VpnConfig.parseUri), and it
-    // ran again on every measurement result -- the NPV page froze for nine seconds on a slow phone.
-    val best by androidx.compose.runtime.produceState<NpvLibrary.Entry?>(null, entries, live) {
+    // Off the main thread, and only when the LIBRARY changes -- not on every live measurement
+    // result. best() parses every config's link (VpnConfig.parseUri); recomputing that once per
+    // result over thousands of configs was the stutter while the sources fetched from Telegram.
+    // During a measurement the old pings stay (the rows hold still); when it ends the results are
+    // written to the library, the revision bumps, and this recomputes on the fresh list.
+    val best by androidx.compose.runtime.produceState<NpvLibrary.Entry?>(null, entries) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { NpvEngine.best(entries, live) }
     }
     var menuFor by remember { mutableStateOf<NpvLibrary.Entry?>(null) }
@@ -671,6 +673,11 @@ internal fun ConfigRow(
             ms > 0 -> DelayCapsule(ms)
             ms < 0 -> Text(tr("خراب", "broken"), color = Ios.Red, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             else -> Text("—", color = Ios.SecondaryLabel, fontSize = 13.sp)
+        }
+        if (active) {
+            // The selection mark, impossible to miss: a green check at the end of the row.
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Default.CheckCircle, contentDescription = tr("متصل", "connected"), tint = Ios.Green, modifier = Modifier.size(20.dp))
         }
     }
 }

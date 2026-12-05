@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
-import android.os.PowerManager
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +31,9 @@ class LiteVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var statsJob: Job? = null
-    private var wakeLock: PowerManager.WakeLock? = null
+    // No wake lock on purpose: a partial wake lock here (as in earlier builds) keeps the CPU up
+    // around the clock and was the app's biggest battery drain. The foreground service alone
+    // keeps the tunnel alive; Android wakes the process for network traffic on its own.
 
     companion object {
         private const val ACTION_CONNECT = "com.mlmvpn.lite.CONNECT"
@@ -188,7 +189,6 @@ class LiteVpnService : VpnService() {
 
         statsJob?.cancel()
         statsJob = scope.launch { statsLoop() }
-        acquireWakeLock()
         Log.i(TAG, "connected: ${profile.name}")
     }
 
@@ -213,7 +213,6 @@ class LiteVpnService : VpnService() {
         XrayEngine.stop()
         try { vpnInterface?.close() } catch (_: Exception) {}
         vpnInterface = null
-        releaseWakeLock()
         if (phaseFlow.value != Phase.IDLE) {
             phaseFlow.value = Phase.IDLE
             activeProfileNameFlow.value = null
@@ -274,18 +273,6 @@ class LiteVpnService : VpnService() {
     }
 
     // ---------------------------------------------------------- notification
-
-    private fun acquireWakeLock() {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NPVVPN:LiteVpn").apply {
-            try { acquire(24 * 60 * 60 * 1000L) } catch (_: Throwable) {}
-        }
-    }
-
-    private fun releaseWakeLock() {
-        try { wakeLock?.takeIf { it.isHeld }?.release() } catch (_: Throwable) {}
-        wakeLock = null
-    }
 
     private fun showConnectedNotification(profileName: String) {
         val notif = buildNotification("متصل شد — $profileName")

@@ -374,22 +374,34 @@ object NpvEngine {
 
     fun stopMeasure() { measureJob?.cancel() }
 
-    /** Measures [list] and writes each result to the library, also when stopped halfway. Returns how many answered. */
+    /** Measures [list] and writes each result to the library, also when stopped halfway. Returns how many answered.
+     *
+     *  The live results are emitted in batches (every 400 ms, and once at the end), not one
+     *  emission per config: a refresh brings thousands, and a recomposition per result on the
+     *  main page was what made the phone stutter while the sources fetched from Telegram.
+     */
     private suspend fun measureEntries(context: Context, list: List<Entry>, onProgress: (done: Int, working: Int) -> Unit): Int {
         val results = ConcurrentHashMap<String, Long>()
         var done = 0
         var ok = 0
+        var lastEmit = 0L
         try {
             probeAll(context, list.mapNotNull { e -> e.uri?.let { e.id to it } }) { id, ms ->
                 results[id] = ms
-                _live.update { it + (id to ms) }
                 synchronized(results) {
                     done++
                     if (ms > 0) ok++
                     onProgress(done, ok)
                 }
+                // Batched UI update: at most one live-map emission per 400 ms.
+                val now = System.currentTimeMillis()
+                if (now - lastEmit > 400) {
+                    lastEmit = now
+                    _live.update { it + results }
+                }
             }
         } finally {
+            _live.update { it + results }
             if (results.isNotEmpty()) {
                 val now = System.currentTimeMillis()
                 edit(context) { all ->
@@ -409,10 +421,12 @@ object NpvEngine {
      * delay in ms, or -1.
      */
     private suspend fun probeAll(context: Context, items: List<Pair<String, String>>, onResult: (String, Long) -> Unit) = coroutineScope {
-        // Wide, because a refresh brings thousands and most of them are dead: 24 real tests and 48
-        // knocks at a time on a capable phone, a quarter of that on a small one.
-        val knock = Semaphore(parallel(48))
-        val real = Semaphore(parallel(24))
+        // A refresh brings thousands and most of them are dead. Every real test spawns a
+        // throwaway Xray core, so the real tests run FOUR at a time (24 was far too many: the
+        // phone stalled and burned battery while the sources downloaded), and the cheap TCP
+        // knocks twelve.
+        val knock = Semaphore(parallel(12))
+        val real = Semaphore(parallel(4))
         items.map { (id, uri) ->
             async(Dispatchers.IO) {
                 val cfg = VpnConfig.parseUri(uri)
@@ -502,9 +516,12 @@ object NpvEngine {
         true
     }.getOrDefault(false)
 
-    /** On a small phone a quarter of the parallel tests; elsewhere the full number. */
-    private fun parallel(n: Int): Int =
-        if (Runtime.getRuntime().maxMemory() < 200L * 1024 * 1024) n / 4 else n
+    /** Cap the parallel tests by the phone's cores as well as its memory: four cores must never run four 24-wide storms. */
+    private fun parallel(n: Int): Int {
+        val byMem = if (Runtime.getRuntime().maxMemory() < 200L * 1024 * 1024) n / 4 else n
+        val byCpu = Runtime.getRuntime().availableProcessors().coerceAtLeast(2) * (if (byMem == n) 2 else 1)
+        return minOf(byMem, byCpu)
+    }
 
     /**
      * The one to connect: the fastest that answered on the main page, else in «انبار»; with nothing
