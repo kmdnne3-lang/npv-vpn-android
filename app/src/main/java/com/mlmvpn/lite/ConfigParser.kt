@@ -9,7 +9,7 @@ import org.json.JSONObject
 data class Profile(
     val id: String,
     val name: String,
-    val kind: String,          // vless | vmess | trojan | ss
+    val kind: String,          // vless | vmess | trojan | ss | warp
     val host: String,
     val port: Int,
     val uri: String,
@@ -26,8 +26,15 @@ object ConfigParser {
             l.startsWith("vmess://") -> parseVmess(l)
             l.startsWith("trojan://") -> parseTrojan(l)
             l.startsWith("ss://") -> parseSs(l)
+            l.startsWith("warp://") -> parseWarp(l)
             else -> null
         }
+    }
+
+    /** warp://base64(payload)#name — the WARP engine's account link (VpnConfig parsed the rest). */
+    private fun parseWarp(link: String): Profile? {
+        val v = com.mlmvpn.lite.npv.VpnConfig.parseUri(link) ?: return null
+        return Profile(newId(), "WARP · Cloudflare", "warp", v.address, v.port, link)
     }
 
     private fun newId(): String = "p" + System.nanoTime().toString(36)

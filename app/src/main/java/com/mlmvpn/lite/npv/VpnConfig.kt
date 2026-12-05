@@ -35,7 +35,7 @@ data class VpnConfig(
 ) {
     companion object {
 
-        private val SCHEMES = listOf("vless://", "vmess://", "trojan://", "ss://")
+        private val SCHEMES = listOf("vless://", "vmess://", "trojan://", "ss://", "warp://")
 
         /** Parse a share link, or null when it is not one the engine can run. */
         fun parseUri(uri: String): VpnConfig? {
@@ -45,9 +45,33 @@ data class VpnConfig(
                 when (proto) {
                     "vmess://" -> parseVmess(u)
                     "ss://" -> parseSs(u)
+                    "warp://" -> parseWarp(u)
                     else -> parseLinkUri(u, proto.removeSuffix("://"))
                 }
             } catch (_: Exception) { null }
+        }
+
+        /**
+         * warp://base64(json)#name — the payload WarpEngine packs (private key, addresses,
+         * reserved bytes, peer key). The address is the endpoint IP literal, so the dial
+         * needs no name lookup and no pinning.
+         */
+        private fun parseWarp(u: String): VpnConfig? {
+            val json = com.mlmvpn.lite.engines.WarpEngine.decodePayload(u) ?: return null
+            if (json.optString("priv").isBlank()) return null
+            return VpnConfig(
+                protocol = "warp",
+                address = com.mlmvpn.lite.engines.WarpEngine.WG_IP,
+                port = com.mlmvpn.lite.engines.WarpEngine.WG_PORT,
+                uuid = "",
+                password = json.optString("priv"),
+                method = "",
+                network = "",
+                wsHost = "", wsPath = "", xhttpHost = "", xhttpPath = "", serviceName = "",
+                sni = "",
+                publicKey = json.optString("pk"),
+                source = u,
+            )
         }
 
         private fun parseLinkUri(u: String, proto: String): VpnConfig? {

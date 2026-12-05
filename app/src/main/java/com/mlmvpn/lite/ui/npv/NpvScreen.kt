@@ -49,10 +49,12 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -89,6 +91,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mlmvpn.lite.CloudSync
 import com.mlmvpn.lite.LiteVpnService
 import com.mlmvpn.lite.R
 import com.mlmvpn.lite.npv.NpvEngine
@@ -120,7 +123,7 @@ internal val NPV_GREEN = Color(0xFF54E08C)
 internal val NPV_VIOLET = Color(0xFF8B5CF6)
 internal val NPV_INDIGO = Color(0xFF4F46E5)
 
-private enum class Page { MAIN, SOURCES }
+private enum class Page { MAIN, SOURCES, ENGINES }
 
 /** The project's own GitHub repo, shown inside the app. */
 internal const val GITHUB_URL = "https://github.com/kmdnne3-lang/npv-vpn-android"
@@ -196,9 +199,11 @@ fun NpvScreen() {
         Page.SOURCES -> NpvSourcesPage(
             entries = entries, live = live, activeId = markedId, onBack = { page = Page.MAIN }, onConnect = connect,
         )
+        Page.ENGINES -> EnginesPage(onBack = { page = Page.MAIN }, onOpenSources = { page = Page.SOURCES })
         Page.MAIN -> MainPage(
             entries = entries, live = live, phase = phase, ours = ours, activeId = markedId,
             failed = phase == LiteVpnService.Phase.FAILED && failedId != null, onConnect = connect, onSources = { page = Page.SOURCES },
+            onEngines = { page = Page.ENGINES },
         )
     }
     RefreshQuestions(entries)
@@ -254,9 +259,14 @@ private fun MainPage(
     failed: Boolean,
     onConnect: (NpvLibrary.Entry) -> Unit,
     onSources: () -> Unit,
+    onEngines: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    // The Cloudflare side: one install/open report per open, then the update banner watches
+    // what the admin panel published.
+    androidx.compose.runtime.LaunchedEffect(Unit) { CloudSync.start(ctx) }
+    val update by CloudSync.update.collectAsState()
     val connected = ours && phase == LiteVpnService.Phase.CONNECTED
     // Sorted by what the library holds, not by the live results: the rows hold still while a
     // measurement runs and settle fastest first when it writes them back.
@@ -314,6 +324,13 @@ private fun MainPage(
 
         SettingsGroup(Modifier.padding(top = 18.dp)) {
             SettingsRow(
+                title = tr("موتورها", "Engines"),
+                subtitle = tr("موتورهای mlmvpn: هسته‌ها، وارپ و منابع رایگان", "mlmvpn engines: cores, WARP and the free sources"),
+                icon = Icons.Default.Hub, tint = Ios.Teal,
+                onClick = onEngines,
+            )
+            Separator()
+            SettingsRow(
                 title = tr("منبع کانفیگ‌ها", "Config sources"),
                 subtitle = tr("کانال‌های تلگرام، دریافت تازه‌ها و انبار", "Telegram channels, new configs and the store"),
                 icon = Icons.Default.Inventory2, tint = Ios.Indigo,
@@ -340,6 +357,18 @@ private fun MainPage(
                     if (i > 0) Separator()
                     NativeRow(e, onRemove = { scope.io { NpvEngine.remove(ctx, listOf(e.id)) } })
                 }
+            }
+        }
+
+        update?.let { u ->
+            SettingsGroup(Modifier.padding(top = 14.dp)) {
+                SettingsRow(
+                    title = tr("نسخهٔ جدید ${fa(u.latest)} منتشر شد", "New version ${u.latest} is out"),
+                    subtitle = u.notes.ifBlank { tr("بروزرسانی تازه‌ای برای برنامه منتشر شده است.", "A fresh update of the app is available.") },
+                    icon = Icons.Default.SystemUpdateAlt, tint = Ios.Green,
+                    value = tr("دانلود", "Get it"),
+                    onClick = { runCatching { LocalUriHandler.current.openUri(u.url) } },
+                )
             }
         }
 

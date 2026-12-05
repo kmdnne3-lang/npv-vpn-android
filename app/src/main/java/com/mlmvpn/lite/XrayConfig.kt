@@ -165,7 +165,38 @@ object XrayConfig {
         "vmess" -> vmessOutbound(profile.uri)
         "trojan" -> trojanOutbound(profile.uri)
         "ss" -> ssOutbound(profile.uri)
+        "warp" -> warpOutbound(profile.uri)
         else -> throw IllegalArgumentException("unknown kind ${profile.kind}")
+    }
+
+    /**
+     * The WARP engine's outbound: exactly the wireguard shape XrayJsonGenerator builds for
+     * mlmvpn (same peer key, same endpoint, reserved from client_id) on the WARP account the
+     * engine registered. The link's base64 payload carries the account.
+     */
+    private fun warpOutbound(link: String): JSONObject {
+        val payload = com.mlmvpn.lite.engines.WarpEngine.decodePayload(link)
+            ?: throw IllegalArgumentException("bad warp link")
+        val res = payload.optJSONArray("res") ?: org.json.JSONArray()
+        val reserved = JSONArray()
+        for (i in 0 until res.length()) reserved.put(res.optInt(i))
+        val v4 = payload.optString("v4").ifBlank { "172.16.0.2/32" }
+        val v6 = payload.optString("v6").ifBlank { "2606:4700:110:8888::1/128" }
+        val outbound = JSONObject()
+        outbound.put("protocol", "wireguard")
+        outbound.put("tag", "proxy")
+        outbound.put("settings", JSONObject().apply {
+            put("secretKey", payload.getString("priv"))
+            put("address", JSONArray().put(v4).put(v6))
+            put("mtu", 1280)
+            put("reserved", reserved)
+            put("peers", JSONArray().put(JSONObject().apply {
+                put("publicKey", com.mlmvpn.lite.engines.WarpEngine.publicKeyOf(payload))
+                put("endpoint", "${com.mlmvpn.lite.engines.WarpEngine.WG_HOST}:${com.mlmvpn.lite.engines.WarpEngine.WG_PORT}")
+                put("allowedIPs", JSONArray().put("0.0.0.0/0").put("::/0"))
+            }))
+        })
+        return outbound
     }
 
     private fun vlessOutbound(link: String): JSONObject {

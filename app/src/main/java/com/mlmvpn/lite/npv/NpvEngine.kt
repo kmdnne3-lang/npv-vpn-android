@@ -128,7 +128,7 @@ object NpvEngine {
     /** Pages of history the harvest reads per channel (20 posts each). */
     private const val HARVEST_PAGES = 12
 
-    private val LINK = Regex("""(?<![A-Za-z0-9+.-])((?:vless|vmess|trojan|ss|socks|hysteria2|hy2|tuic)://[^\s"'<>`]+)""")
+    private val LINK = Regex("""(?<![A-Za-z0-9+.-])((?:vless|vmess|trojan|ss|socks|hysteria2|hy2|tuic|warp)://[^\s"'<>`]+)""")
     private val HTTPS = Regex("""https://[^\s"'<>`]+""")
     private val DOC = Regex("""tgme_widget_message_document_title[^>]*>([^<]+)<""")
     private val DOC_SIZE = Regex("""tgme_widget_message_document_extra[^>]*>([^<]+)<""")
