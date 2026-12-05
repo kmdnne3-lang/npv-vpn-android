@@ -49,15 +49,17 @@ jobs:
         run: cargo install cargo-ndk --locked
 
       - name: Set up Android NDK (r27c)
-        id: ndk
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r27c
-          add-to-path: false
+        run: |
+          if [ ! -d "$HOME/ndk/android-ndk-r27c" ]; then
+            curl -sSL --retry 3 -o /tmp/ndk.zip https://dl.google.com/android/repository/android-ndk-r27c-linux.zip
+            mkdir -p "$HOME/ndk"
+            unzip -q /tmp/ndk.zip -d "$HOME/ndk"
+          fi
+          echo "ANDROID_NDK_HOME=$HOME/ndk/android-ndk-r27c" >> "$GITHUB_ENV"
+          "$HOME/ndk/android-ndk-r27c/ndk-build" --version | head -2
 
       - name: Build the Aether engine for all ABIs
         env:
-          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-root }}
           ANDROID_API: '26'
         run: |
           echo "NDK: ${ANDROID_NDK_HOME}"
