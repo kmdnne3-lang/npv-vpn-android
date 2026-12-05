@@ -360,6 +360,7 @@ private fun MainPage(
             }
         }
 
+        val uriHandler = LocalUriHandler.current
         update?.let { u ->
             SettingsGroup(Modifier.padding(top = 14.dp)) {
                 SettingsRow(
@@ -367,7 +368,7 @@ private fun MainPage(
                     subtitle = u.notes.ifBlank { tr("بروزرسانی تازه‌ای برای برنامه منتشر شده است.", "A fresh update of the app is available.") },
                     icon = Icons.Default.SystemUpdateAlt, tint = Ios.Green,
                     value = tr("دانلود", "Get it"),
-                    onClick = { runCatching { LocalUriHandler.current.openUri(u.url) } },
+                    onClick = { runCatching { uriHandler.openUri(u.url) } },
                 )
             }
         }
