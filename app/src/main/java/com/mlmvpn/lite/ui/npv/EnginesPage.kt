@@ -81,6 +81,34 @@ fun EnginesPage(onBack: () -> Unit, onOpenSources: () -> Unit) {
         }
     }
 
+    // Aether: same launcher pattern as WARP — import the aether link and connect through
+    // the real engine (libaether.so spawned by LiteVpnService).
+    var aethering by remember { mutableStateOf(false) }
+    val newAether: () -> Unit = {
+        aethering = true
+        scope.launch {
+            val uri = "aether://warp#Aether"
+            val ok = withContext(Dispatchers.IO) {
+                NpvEngine.importText(ctx, uri, "aether", Shelf.MAIN) > 0
+            }
+            aethering = false
+            if (!ok) {
+                Toast.makeText(ctx, tr(
+                    "ساخت کانفیگ اتر نشد.",
+                    "Could not create the Aether profile.",
+                ), Toast.LENGTH_LONG).show()
+            } else {
+                val consent = runCatching { VpnService.prepare(ctx) }.getOrNull()
+                if (consent != null) {
+                    pendingWarpUri = uri
+                    vpnPrepare.launch(consent)
+                } else {
+                    NpvEngine.connect(ctx, uri)
+                }
+            }
+        }
+    }
+
     var busyPool by remember { mutableStateOf<String?>(null) }
     // The pool list comes off the network (the aggregator's live index) — never inside remember,
     // which would block composition. The four fixed lists show immediately; the Radikal pools
@@ -115,11 +143,13 @@ fun EnginesPage(onBack: () -> Unit, onOpenSources: () -> Unit) {
                     subtitle = e.subtitle,
                     icon = when (e.id) {
                         "warp" -> Icons.Default.Rocket
+                        "aether" -> Icons.Default.Bolt
                         "npv" -> Icons.Default.Inventory2
                         else -> Icons.Default.CloudSync
                     },
                     tint = when (e.id) {
                         "warp" -> Ios.Teal
+                        "aether" -> Ios.Blue
                         "npv" -> Ios.Indigo
                         else -> NPV_VIOLET
                     },
@@ -144,6 +174,20 @@ fun EnginesPage(onBack: () -> Unit, onOpenSources: () -> Unit) {
         SettingsFooter(tr(
             "هر بار یک حساب تازه ساخته می‌شود؛ اگر وارپ قطع شده بود، دوباره همین را بزنید. اتصال وارپ روی هستهٔ Xray همین برنامه است، بدون هیچ افزونهٔ تازه.",
             "Each tap registers a fresh account; if WARP went down, tap again. WARP connects on this app's own Xray core, no new plugins.",
+        ))
+
+        SettingsGroup(Modifier.padding(top = 10.dp)) {
+            SettingsActionRow(
+                label = tr("اتصال با موتور اتر (Aether)", "Connect with the Aether engine"),
+                icon = Icons.Default.Bolt,
+                tint = Ios.Blue,
+                busy = aethering,
+                onClick = newAether,
+            )
+        }
+        SettingsFooter(tr(
+            "موتور اتر همان هستهٔ اصلی پروژهٔ Aether است که داخل همین برنامه کامپایل شده. بار نخست حساب وارپ می‌سازد و گیت‌وی را اسکن می‌کند (ممکن است تا یک دقیقه طول بکشد) و بعد همهٔ ترافیک از WARP می‌گذرد.",
+            "The Aether engine is the real core of the Aether project, compiled into this app. On first run it provisions a WARP identity and scans for a gateway (this can take up to a minute); afterwards all traffic rides WARP.",
         ))
 
         SettingsSectionHeader(tr("منابع رایگان (موتورهای منبع)", "Free sources (source engines)"))

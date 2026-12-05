@@ -229,5 +229,6 @@ object MlmEngines {
         MlmEngine("xray", "موتور Xray", "همهٔ لینک‌های استاندارد (vless، vmess، trojan، ss) با همین هسته وصل می‌شوند", true),
         MlmEngine("npv", "موتور NPV", "فایل‌های NPV Tunnel (npvt/npvs) را نگه می‌دارد و در NPV باز می‌کند", true),
         MlmEngine("warp", "موتور WARP · Cloudflare", "حساب وارپ واقعی می‌سازد و با outbound وایرگارد هستهٔ Xray وصل می‌شود", true),
+        MlmEngine("aether", "موتور اتر · Aether", "موتور واقعی پروژهٔ Aether (کرن ۲.۴): خودش گیت‌وی وارپ را اسکن می‌کند و با MASQUE یا WireGuard وصل می‌شود", true),
     )
 }

@@ -2,7 +2,7 @@ name: Build NPV VPN APK
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,6 +27,43 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      # ---- Aether engine (native, Rust -> libaether.so) --------------------
+      - name: Cache cargo build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/aether/target
+          key: aether-${{ runner.os }}-${{ hashFiles('native/aether/aether/Cargo.lock') }}
+          restore-keys: aether-${{ runner.os }}-
+
+      - name: Set up Rust (android targets)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+          cargo --version
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Set up Android NDK (r27c)
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Build the Aether engine for all ABIs
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-root }}
+          ANDROID_API: '26'
+        run: |
+          echo "NDK: ${ANDROID_NDK_HOME}"
+          bash scripts/build-aether.sh
+
+      # ---- App --------------------------------------------------------------
       - name: Prepare engine libs (libv2ray.aar + geo files)
         run: bash scripts/prepare-libs.sh
 
@@ -57,7 +95,7 @@ jobs:
           APK="apk/NPV-VPN-${VER}-universal.apk"
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --title "NPV VPN ${VER} — Universal (همهٔ پردازنده‌ها)" \
-              --notes "دانلود: فایل APK زیر را نصب کنید. همهٔ پردازنده‌ها: arm64-v8a، armeabi-v7a، x86، x86_64."
+              --notes "دانلود: فایل APK زیر را نصب کنید. همهٔ پردازنده‌ها: arm64-v8a، armeabi-v7a، x86، x86_64. موتورهای Xray، NPV، WARP و اتر (Aether · WARP واقعی) همه داخل همین APK هستند."
           gh release upload "$TAG" "$APK" --clobber
 
       - name: Upload build artifact

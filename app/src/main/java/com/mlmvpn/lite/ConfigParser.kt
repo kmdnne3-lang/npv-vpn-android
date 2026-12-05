@@ -9,7 +9,7 @@ import org.json.JSONObject
 data class Profile(
     val id: String,
     val name: String,
-    val kind: String,          // vless | vmess | trojan | ss | warp
+    val kind: String,          // vless | vmess | trojan | ss | warp | aether
     val host: String,
     val port: Int,
     val uri: String,
@@ -27,6 +27,7 @@ object ConfigParser {
             l.startsWith("trojan://") -> parseTrojan(l)
             l.startsWith("ss://") -> parseSs(l)
             l.startsWith("warp://") -> parseWarp(l)
+            l.startsWith("aether://") -> parseAether(l)
             else -> null
         }
     }
@@ -35,6 +36,19 @@ object ConfigParser {
     private fun parseWarp(link: String): Profile? {
         val v = com.mlmvpn.lite.npv.VpnConfig.parseUri(link) ?: return null
         return Profile(newId(), "WARP · Cloudflare", "warp", v.address, v.port, link)
+    }
+
+    /**
+     * aether://warp#name — the Aether engine's own profile. The engine keeps its WARP identity
+     * in its app-private dir and dials Cloudflare itself (WireGuard / MASQUE with gateway
+     * scanning); the link just selects this engine as the outbound.
+     */
+    private fun parseAether(link: String): Profile? {
+        val name = link.substringAfter("#", "").ifBlank { "Aether" }
+        val shown = if (name.isBlank()) "Aether" else name
+        return Profile(newId(), "اتر · Aether", "aether",
+            com.mlmvpn.lite.engines.AetherEngine.SOCKS_HOST,
+            com.mlmvpn.lite.engines.AetherEngine.SOCKS_PORT, link)
     }
 
     private fun newId(): String = "p" + System.nanoTime().toString(36)

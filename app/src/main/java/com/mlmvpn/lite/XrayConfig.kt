@@ -152,6 +152,14 @@ object XrayConfig {
             put("ip", JSONArray().put("geoip:ir").put("geoip:private"))
             put("outboundTag", "direct")
         })
+        if (profile.kind == "aether") {
+            rules.put(JSONObject().apply {
+                put("type", "field")
+                put("network", "udp")
+                put("port", "443")
+                put("outboundTag", "blocked")
+            })
+        }
         routing.put("rules", rules)
         json.put("routing", routing)
 
@@ -166,6 +174,7 @@ object XrayConfig {
         "trojan" -> trojanOutbound(profile.uri)
         "ss" -> ssOutbound(profile.uri)
         "warp" -> warpOutbound(profile.uri)
+        "aether" -> aetherOutbound()
         else -> throw IllegalArgumentException("unknown kind ${profile.kind}")
     }
 
@@ -197,6 +206,24 @@ object XrayConfig {
             }))
         })
         return outbound
+    }
+
+    /**
+     * The Aether engine's outbound: the engine (libaether.so, spawned by LiteVpnService
+     * before the core starts) opens its own local SOCKS5 on 127.0.0.1:1819 and tunnels it
+     * into Cloudflare WARP itself. All traffic the Xray core accepts goes out through that
+     * listener. QUIC is blocked so browsers fall back to TCP: a SOCKS outbound cannot carry
+     * UDP, and a broken QUIC path would look like "connected but pages don't load".
+     */
+    private fun aetherOutbound(): JSONObject = JSONObject().apply {
+        put("protocol", "socks")
+        put("tag", "proxy")
+        put("settings", JSONObject().apply {
+            put("servers", JSONArray().put(JSONObject().apply {
+                put("address", com.mlmvpn.lite.engines.AetherEngine.SOCKS_HOST)
+                put("port", com.mlmvpn.lite.engines.AetherEngine.SOCKS_PORT)
+            }))
+        })
     }
 
     private fun vlessOutbound(link: String): JSONObject {

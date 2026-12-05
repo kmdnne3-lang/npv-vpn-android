@@ -11,3 +11,7 @@ app/src/main/assets/geosite.dat
 !debug.keystore
 .idea/
 *.iml
+
+# Aether engine build output (built in CI by scripts/build-aether.sh)
+native/aether/target/
+.native/

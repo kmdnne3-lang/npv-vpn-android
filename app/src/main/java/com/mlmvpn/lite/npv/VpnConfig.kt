@@ -35,7 +35,7 @@ data class VpnConfig(
 ) {
     companion object {
 
-        private val SCHEMES = listOf("vless://", "vmess://", "trojan://", "ss://", "warp://")
+        private val SCHEMES = listOf("vless://", "vmess://", "trojan://", "ss://", "warp://", "aether://")
 
         /** Parse a share link, or null when it is not one the engine can run. */
         fun parseUri(uri: String): VpnConfig? {
@@ -46,6 +46,7 @@ data class VpnConfig(
                     "vmess://" -> parseVmess(u)
                     "ss://" -> parseSs(u)
                     "warp://" -> parseWarp(u)
+                    "aether://" -> parseAether(u)
                     else -> parseLinkUri(u, proto.removeSuffix("://"))
                 }
             } catch (_: Exception) { null }
@@ -70,6 +71,27 @@ data class VpnConfig(
                 wsHost = "", wsPath = "", xhttpHost = "", xhttpPath = "", serviceName = "",
                 sni = "",
                 publicKey = json.optString("pk"),
+                source = u,
+            )
+        }
+
+        /**
+         * aether://warp#name — the Aether engine's profile selector. The engine dials WARP
+         * itself; the "address" here is its local SOCKS5 listener, which is also what [keyOf]
+         * and the port-knock read.
+         */
+        private fun parseAether(u: String): VpnConfig? {
+            return VpnConfig(
+                protocol = "aether",
+                address = com.mlmvpn.lite.engines.AetherEngine.SOCKS_HOST,
+                port = com.mlmvpn.lite.engines.AetherEngine.SOCKS_PORT,
+                uuid = "",
+                password = "",
+                method = "",
+                network = "",
+                wsHost = "", wsPath = "", xhttpHost = "", xhttpPath = "", serviceName = "",
+                sni = "",
+                publicKey = "",
                 source = u,
             )
         }

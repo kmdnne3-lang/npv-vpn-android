@@ -158,6 +158,25 @@ class LiteVpnService : VpnService() {
         }
 
         // 2. engine
+        // The Aether engine must be alive BEFORE the core starts: its local SOCKS5 on
+        // 127.0.0.1:1819 is the profile's outbound, and it only ANSWERS once its WARP
+        // tunnel is up (it binds earlier). 90s covers a full gateway scan on a bad link.
+        if (profile.kind == "aether") {
+            val aether = com.mlmvpn.lite.engines.AetherEngine
+            val spawned = aether.start(this)
+            if (!spawned) {
+                teardown()
+                fail("موتور اتر در این دستگاه موجود نیست (libaether.so یافت نشد)")
+                return
+            }
+            val ready = aether.awaitServing(90_000)
+            if (!ready) {
+                val why = aether.fatalLine?.let { " — $it" } ?: ""
+                teardown()
+                fail("موتور اتر آماده نشد$why")
+                return
+            }
+        }
         val config = try {
             XrayConfig.build(profile, includeTun = true)
         } catch (t: Throwable) {
@@ -211,6 +230,7 @@ class LiteVpnService : VpnService() {
         statsJob?.cancel()
         statsJob = null
         XrayEngine.stop()
+        com.mlmvpn.lite.engines.AetherEngine.stop()
         try { vpnInterface?.close() } catch (_: Exception) {}
         vpnInterface = null
         if (phaseFlow.value != Phase.IDLE) {
